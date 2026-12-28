@@ -1,9 +1,3 @@
-globals:
-  - id: target_temp
-    type: float
-    initial_value: "20.0"
-    restore_value: true
-
 esphome:
   name: smart_thermostat
 
@@ -15,6 +9,7 @@ esp32:
 logger:
 
 api:
+  reboot_timeout: 0s
 
 ota:
   - platform: esphome
@@ -22,6 +17,7 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  reboot_timeout: 0s
 
 i2c:
   sda: GPIO6
@@ -39,7 +35,9 @@ binary_sensor:
       - delayed_on: 20ms
       - delayed_off: 20ms
     on_press:
-      - button.press: temp_down
+      - climate.control:
+          id: thermo
+          target_temperature: !lambda return id(thermo).target_temperature - 0.2f;
 
   - platform: gpio
     name: "Button_Temp_Up"
@@ -52,21 +50,35 @@ binary_sensor:
       - delayed_on: 20ms
       - delayed_off: 20ms
     on_press:
-      - button.press: temp_up
+      - climate.control:
+          id: thermo
+          target_temperature: !lambda return id(thermo).target_temperature + 0.2f;
 
-button:
-  - platform: template
-    id: temp_down
-    name: "Temp Down"
-    on_press:
-      - lambda: "id(target_temp) = id(target_temp)-0.2;"
-      - component.update: lcd
-
-  - platform: template
-    id: temp_up
-    name: "Temp Up"
-    on_press:
-      - lambda: "id(target_temp) = id(target_temp)+0.2;"
+climate:
+  - platform: thermostat
+    id: thermo
+    name: "Thermostat"
+    sensor: room_temp
+    default_preset: Home
+    preset:
+      - name: Home
+        default_target_temperature_low: 20
+        mode: HEAT
+    on_boot_restore_from: memory
+    visual:
+      min_temperature: 5
+      max_temperature: 30
+      temperature_step: 0.2
+    heat_deadband: 0.5
+    heat_overrun: 0.5
+    min_heating_off_time: 5s
+    min_heating_run_time: 5s
+    min_idle_time: 5s
+    heat_action:
+      - switch.turn_on: relay
+    idle_action:
+      - switch.turn_off: relay
+    on_state:
       - component.update: lcd
 
 sensor:
@@ -75,7 +87,7 @@ sensor:
     update_interval: 1s
     temperature:
       name: "Temperature"
-      id: temp
+      id: room_temp
     pressure:
       name: "Pressure"
       id: pres
@@ -86,8 +98,8 @@ display:
     dimensions: 16x2
     address: 0x27
     lambda: |-
-      it.printf(0, 0, "Temp: %.1f\xDF" "C", id(temp).state);
-      it.printf(0, 1, "Set:  %.1f\xDF" "C", id(target_temp));
+      it.printf(0, 0, "Temp: %.1f\xDF" "C", id(room_temp).state);
+      it.printf(0, 1, "Set:  %.1f\xDF" "C", id(thermo).target_temperature);
 
 switch:
   - platform: gpio
@@ -95,27 +107,3 @@ switch:
     name: "Relay"
     pin: GPIO8
     restore_mode: ALWAYS_OFF
-
-interval:
-  - interval: 2s
-    then:
-      - lambda: |-
-          float t = id(temp).state;
-          if (isnan(t) || t >= id(target_temp) + 0.5)
-            id(relay).turn_off();
-          else if (t <= id(target_temp) - 0.5)
-            id(relay).turn_on();
-
-number:
-  - platform: template
-    name: "Set Temperature"
-    unit_of_measurement: "°C"
-    min_value: 5
-    max_value: 30
-    step: 0.5
-    update_interval: 1s 
-    lambda: return id(target_temp);
-    set_action:
-      - globals.set:
-          id: target_temp
-          value: !lambda return x;
