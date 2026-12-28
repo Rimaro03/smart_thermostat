@@ -40,7 +40,7 @@ interval:
     then:
       - lambda: |-
           auto now = id(sntp_time).now();
-          bool day = !now.is_valid() || (now.hour >= 7 && now.hour < 21);
+          bool day = !now.is_valid() || (now.hour >= 7 && now.hour < 22);
           if (day || id(backlight).is_running())
             id(lcd).backlight();
           else
