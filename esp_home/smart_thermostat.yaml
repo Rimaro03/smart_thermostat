@@ -57,14 +57,14 @@ button:
     id: temp_down
     name: "Temp Down"
     on_press:
-      - lambda: "id(target_temp) = id(target_temp)-0.5;"
+      - lambda: "id(target_temp) = id(target_temp)-0.2;"
       - component.update: lcd
 
   - platform: template
     id: temp_up
     name: "Temp Up"
     on_press:
-      - lambda: "id(target_temp) = id(target_temp)+0.5;"
+      - lambda: "id(target_temp) = id(target_temp)+0.2;"
       - component.update: lcd
 
 sensor:
